@@ -8,6 +8,9 @@ import { TokenFilter } from "./meme-detector/token-filter.js";
 import { MetricsCalculator } from "./meme-detector/metrics-calculator.js";
 import { ScoreCalculator } from "./meme-detector/score-calculator.js";
 import { ReasonBuilder } from "./meme-detector/reason-builder.js";
+import dotenv from "dotenv";
+
+dotenv.config();
 
 process.on("uncaughtException", (error) => {
   console.error("Uncaught Exception:", error);
@@ -28,6 +31,16 @@ process.on("unhandledRejection", (reason) => {
 });
 
 async function main() {
+  const WSS_ENDPOINT = process.env.WSS_ENDPOINT;
+
+  if (!WSS_ENDPOINT) {
+    throw new Error("WSS_ENDPOINT is not set");
+  }
+
+  if (typeof WSS_ENDPOINT !== "string") {
+    throw new Error("WSS_ENDPOINT is not a string");
+  }
+
   try {
     const repository = new TokenRepository(15 * 60 * 1000);
     const filter = new TokenFilter();
@@ -46,7 +59,7 @@ async function main() {
     monitor.start();
 
     const client = new WebSocketClient({
-      url: "wss://wss-dev.opsin.cloud:443/app",
+      url: WSS_ENDPOINT,
       getAuthToken: GetAuthTokenService,
       onEvent: (event: TokenEvent) => {
         const tokenData = parseTokenEvent(event);
@@ -60,8 +73,7 @@ async function main() {
         if (alert) {
           monitor.onAlert(alert);
         }
-        
-        // Update connection status to Connected when we receive events
+
         monitor.setConnectionStatus("Connected");
       },
       onDisconnect: () => {
@@ -76,8 +88,6 @@ async function main() {
         }
       },
       subscriptions: [
-        "composition",
-        "notifications",
         "minted-tokens",
         "bonding-tokens",
         "migrated-tokens",
